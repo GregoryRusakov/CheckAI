@@ -63,5 +63,6 @@ jobs:
           fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
 
-      - name: Test promotion without updating main
-        run: git push --dry-run origin "$GITHUB_SHA:refs/heads/main"          
+      - name: Promote tested commit to main
+        run: git push origin "$GITHUB_SHA:refs/heads/main"
+        
