@@ -36,7 +36,32 @@ jobs:
       - name: Check GitHub App access
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.CHECKAI_APP_ID }}
+          client-id: ${{ vars.CHECKAI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CHECKAI_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-workflows: write
+  check-promotion:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    needs: [clean-database, check-app-access]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.CHECKAI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CHECKAI_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+
+      - name: Check out the tested commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Test promotion without updating main
+        run: git push --dry-run origin "$GITHUB_SHA:refs/heads/main"          
