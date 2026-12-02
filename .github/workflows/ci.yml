@@ -24,6 +24,15 @@ jobs:
       - name: Build application image
         run: docker build --tag checkai-ci .
 
+      # Проверяем синтаксис PHP перед деплоем
+      - name: Check PHP syntax
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        run: |
+          docker run --rm --entrypoint sh \
+            --mount "type=bind,source=$PWD,target=/workspace,readonly" \
+            checkai-ci -ec 'find /workspace -path /workspace/.git -prune -o -type f -name "*.php" -print0 | xargs -0 -r -n 1 php -l'
+
+
       - name: Initialize and verify a clean database
         run: docker run --rm --entrypoint sh checkai-ci -ec 'php bin/init-db.php && php tests/check-clean-db.php'
 
