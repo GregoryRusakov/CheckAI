@@ -27,8 +27,6 @@ jobs:
       - name: Initialize and verify a clean database
         run: docker run --rm --entrypoint sh checkai-ci -ec 'php bin/init-db.php && php tests/check-clean-db.php'
 
-      - name: Test failed checks
-        run: exit 1
   check-app-access:
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     needs: clean-database
