@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  clean-database:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Scan repository history for secrets
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
+
+      - name: Build application image
+        run: docker build --tag checkai-ci .
+
+      - name: Check PHP syntax
+        run: |
+          docker run --rm --entrypoint sh \
+            --mount "type=bind,source=$PWD,target=/workspace,readonly" \
+            checkai-ci -ec 'find /workspace -path /workspace/.git -prune -o -type f -name "*.php" -print0 | xargs -0 -r -n 1 php -l'
+
+
+      - name: Initialize and verify a clean database
+        run: docker run --rm --entrypoint sh checkai-ci -ec 'php bin/init-db.php && php tests/check-clean-db.php'
+
+      - name: Check log collection
+        run: docker run --rm --entrypoint sh checkai-ci -ec 'php bin/init-db.php && php tests/check-collector.php'
+
+      - name: Check database migrations
+        run: docker run --rm --entrypoint sh checkai-ci -ec 'php bin/init-db.php && php tests/check-migrations.php'
+
+      - name: Check web startup and access
+        run: |
+          container=$(docker run -d --rm --entrypoint sh checkai-ci -ec 'runuser -u www-data -- php bin/init-db.php && exec apache2-foreground')
+          trap 'docker stop "$container" >/dev/null' EXIT
+          docker exec --user www-data "$container" php tests/check-web.php
+
+  check-app-access:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    needs: clean-database
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check GitHub App access
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.CHECKAI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CHECKAI_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+  check-promotion:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    needs: [clean-database, check-app-access]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.CHECKAI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CHECKAI_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+
+      - name: Check out the tested commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Promote tested commit to main
+        run: git push origin "$GITHUB_SHA:refs/heads/main"
