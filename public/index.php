@@ -800,6 +800,7 @@ $pageTitle = $settingsPage && $isAdmin ? 'Настройки — CheckAI' : ($ra
         <a class="brand" href="<?= escape($reportsNavUrl) ?>">
             <span class="brand__name">CheckAI</span>
             <span class="brand__note">Мониторинг ИИ-ботов</span>
+            <span class="brand__version">v.0010</span>
         </a>
         <nav class="nav" aria-label="Разделы">
             <a href="<?= escape($reportsNavUrl) ?>"<?= !$settingsPage && !$ratingPage && !$chartsPage ? ' aria-current="page"' : '' ?>>Отчёты</a>

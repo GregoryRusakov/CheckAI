@@ -202,6 +202,7 @@ a:hover {
 }
 
 .brand {
+    position: relative;
     display: block;
     padding: 0 0.5rem;
     color: var(--ink);
@@ -224,6 +225,16 @@ a:hover {
     margin-top: 0.15rem;
     color: var(--muted);
     font-size: var(--step--1);
+}
+
+.brand__version {
+    position: absolute;
+    top: 100%;
+    left: 0.5rem;
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: calc(var(--step--1) * 0.7);
+    line-height: 1;
 }
 
 .nav {
