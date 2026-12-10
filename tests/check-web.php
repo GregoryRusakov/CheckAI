@@ -49,6 +49,10 @@ $password = 'test-password-123';
 $hash = password_hash($password, PASSWORD_DEFAULT);
 $insert->execute(['test-admin', $hash, 'admin', '2026-01-01T00:00:00Z']);
 $adminId = (int) $db->lastInsertId();
+$db->prepare('UPDATE users SET report_filters = ? WHERE id = ?')->execute([
+    json_encode(['period_from' => '2020-01-01', 'period_to' => '2020-01-02', 'verified' => '1']),
+    $adminId,
+]);
 $insert->execute(['test-user', $hash, 'user', '2026-01-01T00:00:00Z']);
 
 $admin = [];
@@ -64,6 +68,29 @@ for ($attempt = 0; $attempt < 20; $attempt++) {
 expectWeb($page !== null && $page['status'] === 200 && str_contains($page['body'], 'name="password"'), 'The web server must show the login page.');
 $login = webRequest('/', $admin, ['csrf' => csrfToken($page['body']), 'login' => 'test-admin', 'password' => $password]);
 expectWeb($login['status'] === 303, 'The administrator must be able to sign in.');
+$timezone = new DateTimeZone($db->query('SELECT report_timezone FROM settings WHERE id = 1')->fetchColumn());
+$today = (new DateTimeImmutable('today', $timezone))->format('Y-m-d');
+$expectPeriod = static function (array $page, string $from, string $to): void {
+    expectWeb((bool) preg_match('/name="from" value="' . preg_quote($from, '/') . '"/', $page['body']), 'The period start is incorrect.');
+    expectWeb((bool) preg_match('/name="to" value="' . preg_quote($to, '/') . '"/', $page['body']), 'The period end is incorrect.');
+};
+$page = webRequest('/', $admin);
+$expectPeriod($page, $today, $today);
+$page = webRequest('/?view=charts', $admin);
+$expectPeriod($page, $today, $today);
+$page = webRequest('/?view=charts&from=2020-01-01&to=2020-01-02', $admin);
+$expectPeriod($page, '2020-01-01', '2020-01-02');
+$page = webRequest('/', $admin);
+$expectPeriod($page, '2020-01-01', '2020-01-02');
+$logout = webRequest('/', $admin, ['csrf' => csrfToken($page['body']), 'action' => 'logout']);
+expectWeb($logout['status'] === 303, 'The administrator must be able to sign out.');
+$page = webRequest('/', $admin);
+$login = webRequest('/', $admin, ['csrf' => csrfToken($page['body']), 'login' => 'test-admin', 'password' => $password]);
+expectWeb($login['status'] === 303, 'The administrator must be able to sign in again.');
+$page = webRequest('/', $admin);
+$expectPeriod($page, $today, $today);
+$page = webRequest('/?view=charts', $admin);
+$expectPeriod($page, $today, $today);
 $page = webRequest('/?view=settings&tab=users', $admin);
 expectWeb($page['status'] === 200 && str_contains($page['body'], 'test-admin'), 'The administrator must be able to open user settings.');
 $csrf = csrfToken($page['body']);

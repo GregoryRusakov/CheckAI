@@ -695,9 +695,8 @@ if ($user) {
     if (!isset($_SESSION['report_period'])) {
         $timezone = new DateTimeZone($db->query('SELECT report_timezone FROM settings WHERE id = 1')->fetchColumn());
         $today = (new DateTimeImmutable('today', $timezone))->format('Y-m-d');
-        $savedFrom = $reportSettings['period_from'] ?? null;
         $_SESSION['report_period'] = [
-            'from' => $isValidPeriodDate($savedFrom) && $savedFrom <= $today ? $savedFrom : $today,
+            'from' => $today,
             'to' => $today,
         ];
     }
