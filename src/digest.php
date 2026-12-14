@@ -52,7 +52,7 @@ function generateDailyDigest(PDO $database, ?DateTimeImmutable $now = null, ?str
 
     foreach ($sites as $site) {
         $counts->execute([(int) $site['id'], $startUtc, $endUtc]);
-        $siteCounts = $overall;
+        $siteCounts = array_fill_keys(array_keys($overall), 0);
         foreach ($counts->fetchAll() as $row) {
             $typeId = (int) $row['bot_type_id'];
             if (array_key_exists($typeId, $siteCounts)) {
